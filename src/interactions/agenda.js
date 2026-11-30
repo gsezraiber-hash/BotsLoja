@@ -22,9 +22,17 @@ const PANEL_TITLE = '📅 Agenda de entregas';
 // O Brasil (horário de Brasília) não tem mais horário de verão: UTC-3 fixo.
 const BRT_OFFSET_MS = -3 * 60 * 60 * 1000;
 
+// Prazo sugerido no formulário quando o ticket ainda não tem um (em dias a partir de hoje).
+const DEFAULT_DAYS = 5;
+
 // "Hoje" em Brasília no formato YYYY-MM-DD.
 function todayBRT() {
   return new Date(Date.now() + BRT_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+// "2026-11-29" + 5 -> "2026-12-04"
+function addDays(iso, days) {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 // Aceita "28/09", "28/9", "28/09/26" ou "28/09/2026" (também com - ou .).
@@ -93,7 +101,9 @@ export async function handleDeadlineButton(interaction) {
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
     .setMaxLength(10);
-  if (existing) dateInput.setValue(formatDate(existing.due_date).slice(0, 5));
+  // Já tem prazo: mostra o atual. Senão, sugere o padrão (hoje + DEFAULT_DAYS).
+  const suggested = existing?.due_date || addDays(todayBRT(), DEFAULT_DAYS);
+  dateInput.setValue(formatDate(suggested).slice(0, 5));
 
   const modal = new ModalBuilder()
     .setCustomId(AGENDA_IDS.modal)
@@ -183,7 +193,7 @@ export async function finishAgenda(client, channelId, status = 'delivered') {
 
 function agendaEmbed(rows) {
   const today = todayBRT();
-  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const tomorrow = addDays(today, 1);
 
   const embed = brandEmbed().setTitle(PANEL_TITLE);
   if (!rows.length) {
