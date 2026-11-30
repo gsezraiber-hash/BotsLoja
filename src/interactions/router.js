@@ -19,6 +19,7 @@ import {
   handlePaidClaim,
 } from './staff.js';
 import { handleOpenTicket, handleCloseTicket, handleClaim, handleNotifyDm, handleDelivered, handleReopen, TICKET_IDS } from './tickets.js';
+import { handleDeadlineButton, handleDeadlineModal, AGENDA_IDS } from './agenda.js';
 import { handleApplyCoupon, handleRemoveCoupon, handleCouponModal } from './coupons.js';
 
 // Separa "prefixo:dado" do customId.
@@ -42,6 +43,7 @@ export async function routeInteraction(interaction) {
         case TICKET_IDS.notify:  return await handleNotifyDm(interaction);
         case TICKET_IDS.delivered: return await handleDelivered(interaction);
         case TICKET_IDS.reopen:  return await handleReopen(interaction);
+        case AGENDA_IDS.button:  return await handleDeadlineButton(interaction);
         case IDS.openCatalog:    return await handleOpenCatalog(interaction);
         case IDS.buy:            return await handleBuy(interaction, arg);
         case IDS.checkout:       return await handleCheckout(interaction);
@@ -69,6 +71,7 @@ export async function routeInteraction(interaction) {
       if (prefix === IDS.rejectModal) return await handleRejectModal(interaction, arg);
       if (prefix === IDS.qtyModal) return await handleQtyModal(interaction, arg);
       if (prefix === IDS.couponModal) return await handleCouponModal(interaction);
+      if (prefix === AGENDA_IDS.modal) return await handleDeadlineModal(interaction);
       if (prefix === IDS.announceModal) return await handleAnnounceModal(interaction, arg);
       return;
     }

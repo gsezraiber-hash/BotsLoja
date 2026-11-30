@@ -163,3 +163,26 @@ create or replace view referral_ranking as
   select referrer_id, count(*)::int as points, min(created_at) as first_at
   from referrals
   group by referrer_id;
+
+-- ---------------------------------------------------------------
+-- AGENDA DE ENTREGAS: prazo definido pela equipe em cada ticket (botão
+-- "Prazo"). Os pendentes aparecem no painel do canal de agenda; ao marcar
+-- "Entregue" (ou fechar o ticket) o item sai da fila.
+-- ---------------------------------------------------------------
+create table if not exists agenda (
+  id           uuid primary key default gen_random_uuid(),
+  channel_id   text not null,                     -- ticket do pedido
+  user_id      text,                              -- cliente (recebe a DM do prazo)
+  name         text not null,                     -- ex.: "Thomas Shelby"
+  due_date     date not null,                     -- prazo de entrega
+  status       text not null default 'pending'
+               check (status in ('pending', 'delivered', 'cancelled')),
+  created_by   text,
+  created_at   timestamptz not null default now(),
+  finished_at  timestamptz
+);
+
+-- No máximo um prazo pendente por ticket (definir de novo atualiza o mesmo).
+create unique index if not exists uq_agenda_pending_channel
+  on agenda(channel_id) where status = 'pending';
+create index if not exists idx_agenda_status_due on agenda(status, due_date);

@@ -25,6 +25,8 @@ export const config = {
     // Indicações: canal onde marcam quem indicou (+1 ponto) e canal do ranking.
     referralChannelId: process.env.REFERRAL_CHANNEL_ID || null,
     referralRankingChannelId: process.env.REFERRAL_RANKING_CHANNEL_ID || null,
+    // Canal do painel "Agenda de entregas" (pedidos pendentes com prazo).
+    agendaChannelId: process.env.AGENDA_CHANNEL_ID || '1576782481183744070',
   },
   // Imagem exibida no painel "Abrir ticket" e na mensagem de atendimento aberto
   // (se vazia, usa o banner padrão da marca).

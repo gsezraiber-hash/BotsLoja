@@ -196,6 +196,15 @@ o **Pix é gerado já com o valor com desconto**. Um botão **Remover cupom** ap
 
 ---
 
+### Agenda de entregas
+
+No ticket, a equipe clica em **📅 Prazo** e preenche o nome do pedido (ex.: `Thomas Shelby`) e a
+data (`28/09`). O bot manda o prazo na DM do cliente, avisa no ticket e lista o pedido no painel
+**Agenda de entregas** do canal `AGENDA_CHANNEL_ID` (padrão `1576782481183744070`), ordenado pelo
+prazo (🟢 no prazo, 🟡 hoje/amanhã, 🔴 atrasado). Clicar de novo em **Prazo** altera a data.
+Ao marcar **📦 Entregue** (ou fechar o ticket) o pedido sai da fila. Precisa da tabela `agenda`
+do `supabase/schema.sql`.
+
 ## Estados de um pedido
 
 Cada ticket tem **um** pedido. A coluna `status` em `orders` evolui assim:

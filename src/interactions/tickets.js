@@ -13,6 +13,7 @@ import { isStaff } from '../lib/permissions.js';
 import { brandEmbed } from '../lib/embeds.js';
 import { refreshCartMessage } from '../lib/cartView.js';
 import { createTranscriptAttachment } from '../lib/transcript.js';
+import { AGENDA_IDS, finishAgenda } from './agenda.js';
 
 const eph = { flags: MessageFlags.Ephemeral };
 
@@ -24,6 +25,22 @@ export const TICKET_IDS = {
   delivered: 'delivered_ticket',
   reopen: 'reopen_ticket',
 };
+
+// Botões adicionados depois que os tickets já existiam (a migração inclui nos antigos).
+function deliveredButton() {
+  return new ButtonBuilder()
+    .setCustomId(TICKET_IDS.delivered)
+    .setLabel('Entregue')
+    .setStyle(ButtonStyle.Success)
+    .setEmoji('📦');
+}
+function deadlineButton() {
+  return new ButtonBuilder()
+    .setCustomId(AGENDA_IDS.button)
+    .setLabel('Prazo')
+    .setStyle(ButtonStyle.Primary)
+    .setEmoji('📅');
+}
 
 // Acha o ticket aberto do usuário, ou null.
 function findUserTicket(guild, userId) {
@@ -116,11 +133,8 @@ export async function getOrCreateTicketChannel(interaction) {
       .setLabel('Avisar na DM')
       .setStyle(ButtonStyle.Primary)
       .setEmoji('🔔'),
-    new ButtonBuilder()
-      .setCustomId(TICKET_IDS.delivered)
-      .setLabel('Entregue')
-      .setStyle(ButtonStyle.Success)
-      .setEmoji('📦'),
+    deadlineButton(),
+    deliveredButton(),
     new ButtonBuilder()
       .setCustomId(TICKET_IDS.close)
       .setLabel('Fechar ticket')
@@ -242,6 +256,7 @@ export async function handleDelivered(interaction) {
   // Sem await: o Discord limita renomear a 2x a cada 10 min por canal, e o
   // discord.js ficaria esperando o limite liberar em vez de responder.
   renameStatus(channel, 'pendente', 'entregue');
+  await finishAgenda(interaction.client, channel.id, 'delivered');
 
   const ownerId = ticketOwnerId(channel);
   const panel = brandEmbed({ banner: false })
@@ -372,6 +387,7 @@ async function saveTranscript(channel, closedBy) {
 export async function handleCloseTicket(interaction) {
   await interaction.reply({ content: 'Gerando transcrição e fechando o ticket em 5s…', ...eph });
   await saveTranscript(interaction.channel, interaction.user);
+  await finishAgenda(interaction.client, interaction.channelId, 'cancelled');
   setTimeout(() => interaction.channel.delete().catch(() => {}), 5000);
 }
 
@@ -408,20 +424,16 @@ export async function migrateOpenTickets(client) {
           m.author.id === client.user.id &&
           m.components.some((row) => row.components.some((c) => c.customId === TICKET_IDS.claim)),
       );
-      const hasDelivered = welcome?.components.some((row) =>
-        row.components.some((c) => c.customId === TICKET_IDS.delivered),
-      );
-      if (welcome && !hasDelivered) {
+      if (welcome) {
+        const has = (id) => welcome.components.some((row) => row.components.some((c) => c.customId === id));
+        const missing = [];
+        if (!has(AGENDA_IDS.button)) missing.push(deadlineButton());
+        if (!has(TICKET_IDS.delivered)) missing.push(deliveredButton());
         const rows = welcome.components.map((row) => ActionRowBuilder.from(row));
         const target = rows.find((r) => r.components.some((c) => c.data?.custom_id === TICKET_IDS.claim));
-        if (target.components.length < 5) {
-          target.addComponents(
-            new ButtonBuilder()
-              .setCustomId(TICKET_IDS.delivered)
-              .setLabel('Entregue')
-              .setStyle(ButtonStyle.Success)
-              .setEmoji('📦'),
-          );
+        const toAdd = missing.slice(0, 5 - target.components.length);
+        if (toAdd.length) {
+          target.addComponents(toAdd);
           await welcome.edit({ components: rows });
           buttons++;
         }
@@ -430,5 +442,5 @@ export async function migrateOpenTickets(client) {
       console.error(`Falha ao atualizar o ticket #${channel.name}:`, err);
     }
   }
-  console.log(`🎫 Tickets antigos atualizados: ${renamed} renomeados, ${buttons} com botão Entregue.`);
+  console.log(`🎫 Tickets antigos atualizados: ${renamed} renomeados, ${buttons} com botões novos (Prazo/Entregue).`);
 }
