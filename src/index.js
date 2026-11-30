@@ -4,7 +4,7 @@ import { routeInteraction } from './interactions/router.js';
 import { welcomeEmbed } from './lib/embeds.js';
 import { handleReferralMessage, refreshRanking } from './interactions/referrals.js';
 import { migrateOpenTickets } from './interactions/tickets.js';
-import { refreshAgendaPanel } from './interactions/agenda.js';
+import { refreshAgendaPanel, syncGoogleCalendar } from './interactions/agenda.js';
 
 const client = new Client({
   intents: [
@@ -25,6 +25,7 @@ client.once(Events.ClientReady, (c) => {
   migrateOpenTickets(c).catch((e) => console.error('Falha ao atualizar tickets antigos:', e));
   const agenda = () => refreshAgendaPanel(c).catch((e) => console.error('Falha ao atualizar agenda:', e));
   agenda();
+  syncGoogleCalendar().catch((e) => console.error('Falha ao sincronizar Google Agenda:', e));
   // De hora em hora, pra marcar como atrasado o que passou do prazo.
   setInterval(agenda, 60 * 60 * 1000);
 });

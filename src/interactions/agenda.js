@@ -8,7 +8,8 @@ import {
 import { config } from '../config.js';
 import { isStaff } from '../lib/permissions.js';
 import { brandEmbed } from '../lib/embeds.js';
-import { getPendingByChannel, upsertPending, finishByChannel, listPending } from '../db/agenda.js';
+import { getPendingByChannel, upsertPending, finishByChannel, listPending, setEventId } from '../db/agenda.js';
+import { gcalEnabled, upsertEvent, markEventDelivered, deleteEvent } from '../lib/gcal.js';
 
 const eph = { flags: MessageFlags.Ephemeral };
 
@@ -132,7 +133,7 @@ export async function handleDeadlineModal(interaction) {
   await interaction.deferReply(eph);
 
   const ownerId = ownerIdOf(interaction.channel);
-  const { updated } = await upsertPending({
+  const { entry, updated } = await upsertPending({
     channelId: interaction.channelId,
     userId: ownerId,
     name,
@@ -173,11 +174,26 @@ export async function handleDeadlineModal(interaction) {
 
   await refreshAgendaPanel(interaction.client).catch((e) => console.error('Falha ao atualizar agenda:', e));
 
+  // Google Agenda: cria/atualiza o evento do prazo.
+  let gcalNote = '';
+  if (gcalEnabled()) {
+    try {
+      const owner = ownerId ? await interaction.client.users.fetch(ownerId).catch(() => null) : null;
+      const eventId = await upsertEvent(entry, { clientName: owner?.username });
+      if (eventId !== entry.google_event_id) await setEventId(entry.id, eventId);
+      gcalNote = ' 📆 Google Agenda atualizado.';
+    } catch (e) {
+      console.error('Falha ao sincronizar com o Google Agenda:', e);
+      gcalNote = ' ⚠️ Não consegui atualizar o Google Agenda (veja os logs).';
+    }
+  }
+
   await interaction.editReply(
     `✅ Prazo salvo e adicionado à agenda.` +
       (dmOk
         ? ' O cliente foi avisado na DM.'
-        : ' ⚠️ Não consegui mandar DM (o cliente fechou as mensagens diretas) — ele foi marcado no ticket.'),
+        : ' ⚠️ Não consegui mandar DM (o cliente fechou as mensagens diretas) — ele foi marcado no ticket.') +
+      gcalNote,
   );
 }
 
@@ -185,10 +201,35 @@ export async function handleDeadlineModal(interaction) {
 export async function finishAgenda(client, channelId, status = 'delivered') {
   try {
     const removed = await finishByChannel(channelId, status);
-    if (removed) await refreshAgendaPanel(client);
+    if (!removed.length) return;
+    await refreshAgendaPanel(client);
+    if (gcalEnabled()) {
+      for (const entry of removed) {
+        await (status === 'delivered' ? markEventDelivered(entry) : deleteEvent(entry)).catch((e) =>
+          console.error('Falha ao atualizar evento no Google Agenda:', e),
+        );
+      }
+    }
   } catch (e) {
     console.error('Falha ao tirar ticket da agenda:', e);
   }
+}
+
+// Ao ligar: cria no Google Agenda os prazos pendentes que ainda não têm evento
+// (ex.: definidos antes da integração existir).
+export async function syncGoogleCalendar() {
+  if (!gcalEnabled()) return;
+  let created = 0;
+  for (const entry of await listPending()) {
+    if (entry.google_event_id) continue;
+    try {
+      await setEventId(entry.id, await upsertEvent(entry));
+      created++;
+    } catch (e) {
+      console.error(`Falha ao criar evento no Google Agenda (${entry.name}):`, e);
+    }
+  }
+  console.log(`📆 Google Agenda sincronizado: ${created} evento(s) criado(s).`);
 }
 
 function agendaEmbed(rows) {

@@ -186,3 +186,6 @@ create table if not exists agenda (
 create unique index if not exists uq_agenda_pending_channel
   on agenda(channel_id) where status = 'pending';
 create index if not exists idx_agenda_status_due on agenda(status, due_date);
+
+-- Evento correspondente no Google Agenda (se a integração estiver ativa).
+alter table agenda add column if not exists google_event_id text;

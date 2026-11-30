@@ -205,6 +205,20 @@ prazo (🟢 no prazo, 🟡 hoje/amanhã, 🔴 atrasado). Clicar de novo em **Pra
 Ao marcar **📦 Entregue** (ou fechar o ticket) o pedido sai da fila. Precisa da tabela `agenda`
 do `supabase/schema.sql`.
 
+**Google Agenda (opcional):** cada prazo vira um evento de dia inteiro (🟡 `📦 Entrega: <nome>`,
+com link do ticket). Mudar o prazo move o evento; **Entregue** deixa o evento verde
+(`✅ Entregue: …`); fechar o ticket sem entregar apaga o evento. Configuração:
+
+1. [console.cloud.google.com](https://console.cloud.google.com) → crie um projeto → **APIs e serviços**
+   → ative a **Google Calendar API**.
+2. **IAM e administrador → Contas de serviço** → crie uma conta → aba **Chaves** → **Adicionar chave**
+   → JSON. Salve o arquivo na raiz do projeto como `google-key.json` (já está no `.gitignore`).
+3. No [Google Agenda](https://calendar.google.com) → crie uma agenda (ex.: "Entregas") →
+   **Configurações e compartilhamento** → **Compartilhar com pessoas específicas** → adicione o
+   e-mail da conta de serviço (`...@...iam.gserviceaccount.com`) com **Fazer alterações nos eventos**.
+4. Copie o **ID da agenda** (mesma tela, "Integrar agenda") para `GOOGLE_CALENDAR_ID` no `.env`.
+5. No Fly: `fly secrets set GOOGLE_CALENDAR_ID=... GOOGLE_SERVICE_ACCOUNT_JSON="$(cat google-key.json)"`.
+
 ## Estados de um pedido
 
 Cada ticket tem **um** pedido. A coluna `status` em `orders` evolui assim:

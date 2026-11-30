@@ -37,6 +37,14 @@ export const config = {
     imageUrl: process.env.WELCOME_IMAGE_URL || null, // banner grande exibido no card
     // A imagem pequena do canto é o avatar do usuário que entrou (vem do Discord, não do .env).
   },
+  // Google Agenda (opcional): conta de serviço com acesso de edição à agenda.
+  // GOOGLE_SERVICE_ACCOUNT_JSON = conteúdo do JSON da chave (puro ou base64), ou
+  // GOOGLE_SERVICE_ACCOUNT_FILE = caminho do arquivo. Sem isso, a integração fica desligada.
+  google: {
+    calendarId: process.env.GOOGLE_CALENDAR_ID || null,
+    serviceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON || null,
+    serviceAccountFile: process.env.GOOGLE_SERVICE_ACCOUNT_FILE || null,
+  },
   supabase: {
     url: required('SUPABASE_URL'),
     serviceKey: required('SUPABASE_SERVICE_KEY'),

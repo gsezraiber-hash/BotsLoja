@@ -24,16 +24,21 @@ export async function upsertPending({ channelId, userId, name, dueDate, createdB
   return { entry: data, updated: !!existing };
 }
 
-// Tira o ticket da fila ("delivered" ou "cancelled"). Retorna quantos saíram.
+export async function setEventId(id, googleEventId) {
+  const { error } = await supabase.from('agenda').update({ google_event_id: googleEventId }).eq('id', id);
+  if (error) throw error;
+}
+
+// Tira o ticket da fila ("delivered" ou "cancelled"). Retorna as linhas que saíram.
 export async function finishByChannel(channelId, status) {
   const { data, error } = await supabase
     .from('agenda')
     .update({ status, finished_at: new Date().toISOString() })
     .eq('channel_id', channelId)
     .eq('status', 'pending')
-    .select('id');
+    .select('*');
   if (error) throw error;
-  return data.length;
+  return data;
 }
 
 export async function listPending() {
